@@ -427,7 +427,7 @@ msgid "Reset to factory settings"
 msgstr ""
 
 #: lada/gui/fileselection/file_selection_view.ui:37
-msgid "Restore pixelated adult videos"
+msgid "Restore pixelated videos"
 msgstr ""
 
 #: lada/gui/fileselection/file_selection_view.ui:38
@@ -606,7 +606,7 @@ msgid "%(prog)s [options]"
 msgstr ""
 
 #: lada/cli/main.py:48
-msgid "Restore pixelated adult videos (JAV)"
+msgid "Restore pixelated videos (JAV)"
 msgstr ""
 
 #: lada/cli/main.py:63

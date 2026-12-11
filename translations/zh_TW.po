@@ -337,8 +337,8 @@ msgstr "觀看"
 msgid "Reset to factory settings"
 msgstr "重設為初始設置"
 
-msgid "Restore pixelated adult videos"
-msgstr "修復馬賽克AV"
+msgid "Restore pixelated videos"
+msgstr "修復馬賽克視頻"
 
 msgid "Drop one or more videos here"
 msgstr "新增一個或多個影片"
@@ -485,8 +485,8 @@ msgstr ""
 msgid "%(prog)s [options]"
 msgstr "%(prog)s [選項]"
 
-msgid "Restore pixelated adult videos (JAV)"
-msgstr "修復馬賽克AV (JAV)"
+msgid "Restore pixelated videos (JAV)"
+msgstr "修復馬賽克視頻 (JAV)"
 
 msgid "General"
 msgstr "一般"

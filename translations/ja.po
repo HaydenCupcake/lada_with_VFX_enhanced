@@ -349,8 +349,8 @@ msgstr "視聴"
 msgid "Reset to factory settings"
 msgstr "初期設定にリセット"
 
-msgid "Restore pixelated adult videos"
-msgstr "アダルトビデオのピクセルモザイクを復元"
+msgid "Restore pixelated videos"
+msgstr "ピクセルモザイクを復元"
 
 msgid "Drop one or more videos here"
 msgstr "ここに1つ以上の動画をドロップしてください"
@@ -500,8 +500,8 @@ msgstr ""
 msgid "%(prog)s [options]"
 msgstr "%(prog)s [設定]"
 
-msgid "Restore pixelated adult videos (JAV)"
-msgstr "アダルトビデオ(JAV)のピクセルモザイクを除去する"
+msgid "Restore pixelated videos (JAV)"
+msgstr "ピクセルモザイクを除去する (JAV)"
 
 msgid "General"
 msgstr "一般"

@@ -8,11 +8,11 @@ This fork adds optional NVIDIA VFX super resolution, denoising and frame generat
 to video export and optional live preview. See [VFX setup and usage](docs/vfx.md). Portable Windows builds
 are available under [GitHub Actions](https://github.com/wakin721/lada_with_VFX/actions/workflows/windows-vfx.yml).
 
-*Lada* is a tool designed to recover pixelated adult videos (JAV). It helps restore the visual quality of such content, making it more enjoyable to watch.
+*Lada* is a tool designed to recover pixelated videos (JAV). It helps restore the visual quality of such content, making it more enjoyable to watch.
 
 ## Features
 
-- **Recover Pixelated Videos**: Restore pixelated or mosaic scenes in adult videos.
+- **Recover Pixelated Videos**: Restore pixelated or mosaic scenes in videos.
 - **Watch/Export Videos**: Use either the CLI or GUI to watch or export your restored videos.
 
 ## Usage

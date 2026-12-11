@@ -357,8 +357,8 @@ msgstr "Bekijken"
 msgid "Reset to factory settings"
 msgstr "Standaardwaarden herstellen"
 
-msgid "Restore pixelated adult videos"
-msgstr "Herstel gepixelde 18+-video's"
+msgid "Restore pixelated videos"
+msgstr "Herstel gepixelde video's"
 
 msgid "Drop one or more videos here"
 msgstr "Sleep een of meerdere bestanden hierheen"
@@ -510,8 +510,8 @@ msgstr ""
 msgid "%(prog)s [options]"
 msgstr "%(prog)s [opties]"
 
-msgid "Restore pixelated adult videos (JAV)"
-msgstr "Gepixelde 18+-video's herstellen (JAV)"
+msgid "Restore pixelated videos (JAV)"
+msgstr "Gepixelde video's herstellen (JAV)"
 
 msgid "General"
 msgstr "Algemeen"

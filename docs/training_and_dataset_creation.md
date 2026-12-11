@@ -67,7 +67,7 @@ AFAIK, there are no publicly available datasets for such purpose and I'll not pr
 ```shell
 python scripts/dataset_creation/create-mosaic-restoration-dataset.py --input <input dir> --output-root <output dir>
 ```
-Here `<input dir>` should be a directory containing your source material (adult video files without mosaics).
+Here `<input dir>` should be a directory containing your source material (video files without mosaics).
 
 The script will detect regions of NSFW material and cut and crop short clips to be used for mosaic restoration training.
 

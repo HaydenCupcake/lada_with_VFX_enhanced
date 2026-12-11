@@ -363,8 +363,8 @@ msgstr "Regarder"
 msgid "Reset to factory settings"
 msgstr "Réinitialiser aux paramètres d'usine"
 
-msgid "Restore pixelated adult videos"
-msgstr "Restaurer des vidéos pour adultes pixélisées"
+msgid "Restore pixelated videos"
+msgstr "Restaurer des vidéos pixélisées"
 
 msgid "Drop one or more videos here"
 msgstr "Déposez une ou plusieurs vidéos ici"
@@ -516,8 +516,8 @@ msgstr ""
 msgid "%(prog)s [options]"
 msgstr "%(prog)s [options]"
 
-msgid "Restore pixelated adult videos (JAV)"
-msgstr "Restaurer des vidéos pour adultes pixélisées (JAV)"
+msgid "Restore pixelated videos (JAV)"
+msgstr "Restaurer des vidéos pixélisées (JAV)"
 
 msgid "General"
 msgstr "Général"

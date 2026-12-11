@@ -344,8 +344,8 @@ msgstr "재생"
 msgid "Reset to factory settings"
 msgstr "설정을 기본값으로 되돌리기"
 
-msgid "Restore pixelated adult videos"
-msgstr "모자이크 처리된 성인 동영상 복원하기"
+msgid "Restore pixelated videos"
+msgstr "모자이크 처리된 동영상 복원하기"
 
 msgid "Drop one or more videos here"
 msgstr "하나 또는 여러 영상들을 여기에 끌어다 놓기"
@@ -494,8 +494,8 @@ msgstr ""
 msgid "%(prog)s [options]"
 msgstr "%(prog)s [옵션]"
 
-msgid "Restore pixelated adult videos (JAV)"
-msgstr "모자이크 처리된 성인 동영상 복원하기 (JAV)"
+msgid "Restore pixelated videos (JAV)"
+msgstr "모자이크 처리된 동영상 복원하기 (JAV)"
 
 msgid "General"
 msgstr "일반"

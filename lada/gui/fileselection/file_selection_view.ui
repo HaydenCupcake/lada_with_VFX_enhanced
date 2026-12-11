@@ -34,7 +34,7 @@ SPDX-License-Identifier: AGPL-3.0
                 </child>
                 <property name="content">
                     <object class="AdwStatusPage" id="status_page">
-                        <property name="title" translatable="true">Restore pixelated adult videos</property>
+                        <property name="title" translatable="true">Restore pixelated videos</property>
                         <property name="description" translatable="true">Drop one or more videos here</property>
                         <child>
                             <object class="GtkButton" id="button_open_file">

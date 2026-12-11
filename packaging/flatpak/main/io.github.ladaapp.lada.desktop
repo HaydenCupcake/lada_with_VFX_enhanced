@@ -3,8 +3,8 @@ Version=1.0
 Type=Application
 
 Name=Lada
-Comment=Remove and recover pixelated areas in adult videos
-Categories=AudioVideo;Adult;
+Comment=Remove and recover pixelated areas in videos
+Categories=AudioVideo;
 
 Icon=io.github.ladaapp.lada
 Exec=lada

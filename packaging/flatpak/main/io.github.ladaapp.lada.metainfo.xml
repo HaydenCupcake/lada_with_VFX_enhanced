@@ -3,7 +3,7 @@
     <id>io.github.ladaapp.lada</id>
 
     <name>Lada</name>
-    <summary>Recover pixelated adult videos</summary>
+    <summary>Recover pixelated videos</summary>
 
     <metadata_license>CC0-1.0</metadata_license>
     <project_license>AGPL-3.0-or-later</project_license>
@@ -27,9 +27,9 @@
     </categories>
 
     <description>
-        <p>Lada is a tool designed to recover pixelated adult videos (JAV). It helps restore the visual quality of such content, making it more enjoyable to watch:</p>
+        <p>Lada is a tool designed to recover pixelated videos (JAV). It helps restore the visual quality of such content, making it more enjoyable to watch:</p>
         <ul>
-            <li>Recover Pixelated Videos: Restore pixelated or mosaic scenes in adult videos.</li>
+            <li>Recover Pixelated Videos: Restore pixelated or mosaic scenes in videos.</li>
             <li>Watch/Export Videos: Use either the CLI or GUI to watch or export your restored videos.</li>
         </ul>
         <p>The process is pretty resource-intensive and will not run on all hardware. It is required that you install one Lada's Flatpak Add-Ons / Extensions compatible with your GPU.</p>

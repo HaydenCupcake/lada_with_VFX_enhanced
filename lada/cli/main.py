@@ -77,7 +77,7 @@ def setup_argparser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         usage=_('%(prog)s [options]'),
-        description=_("Restore pixelated adult videos (JAV)"),
+        description=_("Restore pixelated videos (JAV)"),
         epilog=_(textwrap.dedent(f'''\
             {examples_header_text}
                 * {example1_text}
