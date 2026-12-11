@@ -12,10 +12,19 @@ from gi.repository import GLib, GObject, Adw
 
 from lada import LOG_LEVEL, ModelFiles
 from lada.gui import utils
+from lada.restorationpipeline.vram_controls import (
+    DETECTION_BATCH_SIZE_DEFAULT, DETECTION_BATCH_SIZE_MAX, DETECTION_BATCH_SIZE_MIN,
+    MAX_CLIP_LENGTH_DEFAULT, MAX_CLIP_LENGTH_MAX, MAX_CLIP_LENGTH_MIN, validate_vram_int,
+)
 from lada.utils import os_utils, video_utils
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=LOG_LEVEL)
+
+_VRAM_INT_BOUNDS = {
+    'max_clip_duration': (MAX_CLIP_LENGTH_MIN, MAX_CLIP_LENGTH_MAX),
+    'detection_batch_size': (DETECTION_BATCH_SIZE_MIN, DETECTION_BATCH_SIZE_MAX),
+}
 
 class ColorScheme(Enum):
     SYSTEM = 'system'
@@ -37,7 +46,8 @@ class Config(GObject.Object):
         'file_name_pattern': "{orig_file_name}.restored.mp4",
         'fp16_enabled': os_utils.gpu_has_fp16_acceleration(),
         'initial_view': 'watch',
-        'max_clip_duration': 180,
+        'max_clip_duration': MAX_CLIP_LENGTH_DEFAULT,
+        'detection_batch_size': DETECTION_BATCH_SIZE_DEFAULT,
         'mosaic_detection_model': 'v4-fast',
         'mosaic_restoration_model': 'basicvsrpp-v1.2',
         'mp4_fast_start': False,
@@ -68,7 +78,8 @@ class Config(GObject.Object):
         self._export_directory = self._defaults['export_directory']
         self._file_name_pattern = self._defaults['file_name_pattern']
         self._initial_view = self._defaults['initial_view']
-        self._max_clip_duration: int = self._defaults['max_clip_duration']
+        self._max_clip_duration: int = MAX_CLIP_LENGTH_DEFAULT
+        self._detection_batch_size: int = DETECTION_BATCH_SIZE_DEFAULT
         self._mosaic_detection_model = self._defaults['mosaic_detection_model']
         self._mosaic_restoration_model = self._defaults['mosaic_restoration_model']
         self._mp4_fast_start = self._defaults['mp4_fast_start']
@@ -232,16 +243,39 @@ class Config(GObject.Object):
         self._preview_buffer_duration = value
         self.save()
 
-    @GObject.Property()
+    @GObject.Property(flags=GObject.ParamFlags.READWRITE | GObject.ParamFlags.EXPLICIT_NOTIFY)
     def max_clip_duration(self) -> int:
-        return int(self._max_clip_duration)
+        return self._max_clip_duration
 
     @max_clip_duration.setter
     def max_clip_duration(self, value):
+        try:
+            value = validate_vram_int(value, *_VRAM_INT_BOUNDS['max_clip_duration'])
+        except ValueError as error:
+            logger.warning("Ignoring invalid max_clip_duration: %s", error)
+            return
         if value == self._max_clip_duration:
             return
         self._max_clip_duration = value
         self.save()
+        self.notify('max-clip-duration')
+
+    @GObject.Property(flags=GObject.ParamFlags.READWRITE | GObject.ParamFlags.EXPLICIT_NOTIFY)
+    def detection_batch_size(self) -> int:
+        return self._detection_batch_size
+
+    @detection_batch_size.setter
+    def detection_batch_size(self, value):
+        try:
+            value = validate_vram_int(value, *_VRAM_INT_BOUNDS['detection_batch_size'])
+        except ValueError as error:
+            logger.warning("Ignoring invalid detection_batch_size: %s", error)
+            return
+        if value == self._detection_batch_size:
+            return
+        self._detection_batch_size = value
+        self.save()
+        self.notify('detection-batch-size')
 
     @GObject.Property()
     def mute_audio(self):
@@ -419,35 +453,40 @@ class Config(GObject.Object):
         self._update_style(self._color_scheme)
 
     def reset_to_default_values(self):
-        self.color_scheme = self._defaults['color_scheme']
-        self.encoding_preset_name = self._defaults['encoding_preset_name']
-        self.custom_encoding_presets = self._defaults['custom_encoding_presets']
-        self.export_directory = self._defaults['export_directory']
-        self.file_name_pattern = self._defaults['file_name_pattern']
-        self.fp16_enabled = self._defaults['fp16_enabled']
-        self.initial_view = self._defaults['initial_view']
-        self.max_clip_duration = self._defaults['max_clip_duration']
-        self.mosaic_detection_model = self._defaults['mosaic_detection_model']
-        self.mosaic_restoration_model = self._defaults['mosaic_restoration_model']
-        self.mp4_fast_start = self._defaults['mp4_fast_start']
-        self.mute_audio = self._defaults['mute_audio']
-        self.post_export_action = self._defaults['post_export_action']
-        self.post_export_custom_command = self._defaults['post_export_custom_command']
-        self.preview_buffer_duration = self._defaults['preview_buffer_duration']
-        self.seek_preview_enabled = self._defaults['seek_preview_enabled']
-        self.show_mosaic_detections = self._defaults['show_mosaic_detections']
-        self.temp_directory = self._defaults['temp_directory']
-        self.validate_and_set_device(self._defaults['device'])
-        self.detect_face_mosaics = self._defaults['detect_face_mosaics']
-        self.subtitles_font_size = self._defaults['subtitles_font_size']
-        self.vfx_preview_enabled = self._defaults['vfx_preview_enabled']
-        self.vfx_scale = self._defaults['vfx_scale']
-        self.vfx_denoise = self._defaults['vfx_denoise']
-        self.vfx_multiplier = self._defaults['vfx_multiplier']
-        self.vfx_quality = self._defaults['vfx_quality']
-        self.vfx_frame_quality = self._defaults['vfx_frame_quality']
+        self.freeze_notify()
+        try:
+            self.color_scheme = self._defaults['color_scheme']
+            self.encoding_preset_name = self._defaults['encoding_preset_name']
+            self.custom_encoding_presets = self._defaults['custom_encoding_presets']
+            self.export_directory = self._defaults['export_directory']
+            self.file_name_pattern = self._defaults['file_name_pattern']
+            self.fp16_enabled = self._defaults['fp16_enabled']
+            self.initial_view = self._defaults['initial_view']
+            self.max_clip_duration = self._defaults['max_clip_duration']
+            self.detection_batch_size = self._defaults['detection_batch_size']
+            self.mosaic_detection_model = self._defaults['mosaic_detection_model']
+            self.mosaic_restoration_model = self._defaults['mosaic_restoration_model']
+            self.mp4_fast_start = self._defaults['mp4_fast_start']
+            self.mute_audio = self._defaults['mute_audio']
+            self.post_export_action = self._defaults['post_export_action']
+            self.post_export_custom_command = self._defaults['post_export_custom_command']
+            self.preview_buffer_duration = self._defaults['preview_buffer_duration']
+            self.seek_preview_enabled = self._defaults['seek_preview_enabled']
+            self.show_mosaic_detections = self._defaults['show_mosaic_detections']
+            self.temp_directory = self._defaults['temp_directory']
+            self.validate_and_set_device(self._defaults['device'])
+            self.detect_face_mosaics = self._defaults['detect_face_mosaics']
+            self.subtitles_font_size = self._defaults['subtitles_font_size']
+            self.vfx_preview_enabled = self._defaults['vfx_preview_enabled']
+            self.vfx_scale = self._defaults['vfx_scale']
+            self.vfx_denoise = self._defaults['vfx_denoise']
+            self.vfx_multiplier = self._defaults['vfx_multiplier']
+            self.vfx_quality = self._defaults['vfx_quality']
+            self.vfx_frame_quality = self._defaults['vfx_frame_quality']
 
-        self.save()
+            self.save()
+        finally:
+            self.thaw_notify()
 
     def _update_style(self, color_scheme: ColorScheme):
         if color_scheme == ColorScheme.LIGHT: self._style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
@@ -467,6 +506,7 @@ class Config(GObject.Object):
             'fp16_enabled': self._fp16_enabled,
             'initial_view': self._initial_view,
             'max_clip_duration': self._max_clip_duration,
+            'detection_batch_size': self._detection_batch_size,
             'mosaic_detection_model': self._mosaic_detection_model,
             'mosaic_restoration_model': self._mosaic_restoration_model,
             'mp4_fast_start': self._mp4_fast_start,
@@ -500,7 +540,18 @@ class Config(GObject.Object):
         return self._defaults.get(key)
 
     def _from_dict(self, dict):
+        for key, bounds in _VRAM_INT_BOUNDS.items():
+            value = self._defaults[key]
+            if key in dict:
+                try:
+                    value = validate_vram_int(dict[key], *bounds)
+                except ValueError as error:
+                    logger.warning("Using default for invalid %s: %s", key, error)
+            setattr(self, f"_{key}", value)
+
         for key in self._defaults:
+            if key in _VRAM_INT_BOUNDS:
+                continue
             if key in dict and dict[key] is not None:
                 if key == 'vfx_preview_enabled':
                     self._vfx_preview_enabled = dict[key] if type(dict[key]) is bool else False

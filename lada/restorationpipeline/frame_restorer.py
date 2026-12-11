@@ -17,6 +17,10 @@ from lada.utils import image_utils, video_utils, threading_utils, mask_utils, Im
 from lada.utils import visualization_utils
 from lada.restorationpipeline.mosaic_detector import MosaicDetector
 from lada.restorationpipeline.mosaic_detector import Clip
+from lada.restorationpipeline.vram_controls import (
+    DETECTION_BATCH_SIZE_DEFAULT, DETECTION_BATCH_SIZE_MAX, DETECTION_BATCH_SIZE_MIN,
+    MAX_CLIP_LENGTH_MAX, MAX_CLIP_LENGTH_MIN, validate_vram_int,
+)
 from lada.models.yolo.yolo11_segmentation_model import Yolo11SegmentationModel
 
 logger = logging.getLogger(__name__)
@@ -25,11 +29,12 @@ logging.basicConfig(level=LOG_LEVEL)
 class FrameRestorer:
     def __init__(self, device, video_file, max_clip_length, mosaic_restoration_model_name,
                  mosaic_detection_model: Yolo11SegmentationModel, mosaic_restoration_model, preferred_pad_mode,
-                 mosaic_detection=False, output_device=None):
+                 mosaic_detection=False, output_device=None, *, detection_batch_size: int = DETECTION_BATCH_SIZE_DEFAULT):
+        self.max_clip_length = validate_vram_int(max_clip_length, MAX_CLIP_LENGTH_MIN, MAX_CLIP_LENGTH_MAX)
+        self.detection_batch_size = validate_vram_int(detection_batch_size, DETECTION_BATCH_SIZE_MIN, DETECTION_BATCH_SIZE_MAX)
         self.device = torch.device(device)
         self.output_device = torch.device(output_device) if output_device is not None else None
         self.mosaic_restoration_model_name = mosaic_restoration_model_name
-        self.max_clip_length = max_clip_length
         self.video_meta_data = video_utils.get_video_meta_data(video_file)
         self.mosaic_detection_model = mosaic_detection_model
         self.mosaic_restoration_model = mosaic_restoration_model
@@ -62,6 +67,7 @@ class FrameRestorer:
                                               mosaic_clip_queue=self.mosaic_clip_queue,
                                               device=self.device,
                                               max_clip_length=self.max_clip_length,
+                                              batch_size=self.detection_batch_size,
                                               pad_mode=self.preferred_pad_mode,
                                               error_handler=self._on_worker_thread_error)
 

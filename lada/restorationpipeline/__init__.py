@@ -1,15 +1,16 @@
 import logging
-
-import torch
+from typing import TYPE_CHECKING
 
 from lada import LOG_LEVEL, ModelFiles
-from lada.models.yolo.yolo11_segmentation_model import Yolo11SegmentationModel
+
+if TYPE_CHECKING:
+    import torch
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=LOG_LEVEL)
 
 def load_models(
-    device: torch.device,
+    device: 'torch.device',
     mosaic_restoration_model_name: str,
     mosaic_restoration_model_path: str,
     mosaic_restoration_config_path: str | None,
@@ -38,5 +39,7 @@ def load_models(
             logger.info("Mosaic detection model v2 does not support detecting face mosaics. Use detection models v3 or newer. Ignoring...")
     else:
         classes = None
+    from lada.models.yolo.yolo11_segmentation_model import Yolo11SegmentationModel
+
     mosaic_detection_model = Yolo11SegmentationModel(mosaic_detection_model_path, device, classes=classes, conf=0.15, fp16=fp16)
     return mosaic_detection_model, mosaic_restoration_model, pad_mode

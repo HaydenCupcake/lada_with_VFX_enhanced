@@ -316,55 +316,34 @@ class WatchView(Gtk.Widget):
             self.box_video_player.add_controller(click_gesture)
 
     def setup_config_signal_handlers(self):
-        def on_show_mosaic_detections(*args):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).mosaic_detection(self._config.show_mosaic_detections).build()
-        self._config.connect("notify::show-mosaic-detections", on_show_mosaic_detections)
+        def on_restorer_config_changed(object, spec) -> None:
+            if not self._frame_restorer_options:
+                return
+            options = FrameRestorerOptionsBuilder(self._frame_restorer_options) \
+                .mosaic_detection(self._config.show_mosaic_detections) \
+                .device(self._config.device) \
+                .mosaic_restoration_model_name(self._config.mosaic_restoration_model) \
+                .mosaic_detection_model_name(self._config.mosaic_detection_model) \
+                .max_clip_length(self._config.max_clip_duration) \
+                .detection_batch_size(self._config.detection_batch_size) \
+                .fp16_enabled(self._config.fp16_enabled) \
+                .detect_face_mosaics(self._config.detect_face_mosaics) \
+                .build()
+            vfx_options = VfxOptions.from_config(self._config) if self._config.vfx_preview_enabled else None
+            self.frame_restorer_options = replace(options, vfx=vfx_options)
 
-        def on_device(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).device(self._config.device).build()
-        self._config.connect("notify::device", on_device)
-
-        def on_mosaic_restoration_model(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).mosaic_restoration_model_name(self._config.mosaic_restoration_model).build()
-        self._config.connect("notify::mosaic-restoration-model", on_mosaic_restoration_model)
-
-        def on_mosaic_detection_model(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).mosaic_detection_model_name(self._config.mosaic_detection_model).build()
-        self._config.connect("notify::mosaic-detection-model", on_mosaic_detection_model)
+        for name in ('show-mosaic-detections', 'device', 'mosaic-restoration-model', 'mosaic-detection-model',
+                     'max-clip-duration', 'detection-batch-size', 'fp16-enabled', 'detect-face-mosaics',
+                     'vfx-preview-enabled', 'vfx-scale', 'vfx-denoise', 'vfx-multiplier', 'vfx-quality',
+                     'vfx-frame-quality'):
+            self._config.connect('notify::' + name, on_restorer_config_changed)
 
         self._config.connect("notify::preview-buffer-duration", lambda object, spec: self.set_property('buffer-queue-min-thresh-time', object.get_property(spec.name)))
-
-        def on_max_clip_duration(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).max_clip_length(self._config.max_clip_duration).build()
-        self._config.connect("notify::max-clip-duration", on_max_clip_duration)
-
-        def on_fp16_enabled(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).fp16_enabled(self._config.fp16_enabled).build()
-        self._config.connect("notify::fp16-enabled", on_fp16_enabled)
-
-        def on_detect_face_mosaics(object, spec):
-            if self._frame_restorer_options:
-                self.frame_restorer_options = FrameRestorerOptionsBuilder(self.frame_restorer_options).detect_face_mosaics(self._config.detect_face_mosaics).build()
-        self._config.connect("notify::detect-face-mosaics", on_detect_face_mosaics)
 
         def on_subtitles_font_size(object, spec):
             if self.pipeline_manager:
                 self.pipeline_manager.set_subtitle_font_size(self._config.subtitles_font_size)
         self._config.connect('notify::subtitles-font-size', on_subtitles_font_size)
-
-        def on_vfx_changed(*_args):
-            if self._frame_restorer_options:
-                options = VfxOptions.from_config(self._config) if self._config.vfx_preview_enabled else None
-                self.frame_restorer_options = replace(self.frame_restorer_options, vfx=options)
-        for name in ('vfx-preview-enabled', 'vfx-scale', 'vfx-denoise', 'vfx-multiplier',
-                     'vfx-quality', 'vfx-frame-quality'):
-            self._config.connect('notify::' + name, on_vfx_changed)
 
     def set_speaker_icon(self, mute: bool):
         icon_name = "speaker-0-symbolic" if mute else "speaker-4-symbolic"
@@ -546,7 +525,8 @@ class WatchView(Gtk.Widget):
                                                            False,
                                                            self.config.fp16_enabled,
                                                            self.config.detect_face_mosaics,
-                                                           vfx=VfxOptions.from_config(self.config) if self.config.vfx_preview_enabled else None)
+                                                            vfx=VfxOptions.from_config(self.config) if self.config.vfx_preview_enabled else None,
+                                                            detection_batch_size=self.config.detection_batch_size)
         self.has_audio = audio_utils.get_audio_codec(self.video_metadata.video_file) is not None
         self.button_mute_unmute.set_sensitive(self.has_audio)
         self.set_speaker_icon(mute=not self.has_audio or self.config.mute_audio)

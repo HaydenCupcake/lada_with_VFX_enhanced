@@ -42,19 +42,47 @@ SPDX-License-Identifier: AGPL-3.0
                                     </object>
                                 </child>
                                 <child>
+                                    <object class="AdwSpinRow" id="spin_row_detection_batch_size">
+                                        <property name="title" translatable="true">Mosaic detection batch size</property>
+                                        <property name="subtitle" translatable="true">Number of frames processed together by the mosaic detector. Larger batches may improve throughput but use more VRAM.</property>
+                                        <property name="tooltip-text" translatable="true">If you run out of GPU memory, lower Maximum clip duration or Mosaic detection batch size. Enable FP16 on a supported GPU and try again. If you use NVIDIA VFX, try turning it off. These settings are not a VRAM limit.</property>
+                                        <signal name="notify::value"
+                                                handler="spin_row_detection_batch_size_selected_callback"/>
+                                        <property name="adjustment">
+                                            <object class="GtkAdjustment">
+                                                <property name="lower">1</property>
+                                                <property name="upper">8</property>
+                                                <property name="value">4</property>
+                                                <property name="step-increment">1</property>
+                                            </object>
+                                        </property>
+                                        <property name="digits">0</property>
+                                        <property name="numeric">true</property>
+                                        <property name="wrap">false</property>
+                                        <property name="snap-to-ticks">false</property>
+                                        <property name="update-policy">if-valid</property>
+                                    </object>
+                                </child>
+                                <child>
                                     <object class="AdwSpinRow" id="spin_row_clip_max_duration">
                                         <property name="title" translatable="true">Maximum clip duration</property>
-                                        <property name="subtitle" translatable="true">Maximum number of frames for restoration. Higher values improve temporal stability. Lower values reduce memory footprint.</property>
+                                        <property name="subtitle" translatable="true">Maximum number of frames per restoration clip. Longer clips can improve temporal stability but use more VRAM and can delay playback or seeking.</property>
+                                        <property name="tooltip-text" translatable="true">If you run out of GPU memory, lower Maximum clip duration or Mosaic detection batch size. Enable FP16 on a supported GPU and try again. If you use NVIDIA VFX, try turning it off. These settings are not a VRAM limit.</property>
                                         <signal name="notify::value"
                                                 handler="spin_row_clip_max_duration_selected_callback"/>
                                         <property name="adjustment">
                                             <object class="GtkAdjustment">
                                                 <property name="lower">20</property>
-                                                <property name="upper">400</property>
+                                                <property name="upper">600</property>
                                                 <property name="value">180</property>
                                                 <property name="step-increment">10</property>
                                             </object>
                                         </property>
+                                        <property name="digits">0</property>
+                                        <property name="numeric">true</property>
+                                        <property name="wrap">false</property>
+                                        <property name="snap-to-ticks">false</property>
+                                        <property name="update-policy">if-valid</property>
                                     </object>
                                 </child>
                                 <child>

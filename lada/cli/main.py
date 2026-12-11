@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0
 
 import argparse
+from collections.abc import Callable
 import os
 import pathlib
 import sys
@@ -44,6 +45,18 @@ from lada.restorationpipeline.frame_restorer import FrameRestorer
 from lada.restorationpipeline import load_models
 from lada.utils.threading_utils import STOP_MARKER, ErrorMarker
 from lada.utils.video_utils import get_video_meta_data, VideoWriter, get_default_preset_name
+from lada.restorationpipeline.vram_controls import (
+    DETECTION_BATCH_SIZE_DEFAULT, DETECTION_BATCH_SIZE_MAX, DETECTION_BATCH_SIZE_MIN,
+    MAX_CLIP_LENGTH_DEFAULT, MAX_CLIP_LENGTH_MAX, MAX_CLIP_LENGTH_MIN, validate_vram_int,
+)
+
+def _bounded_vram_int(minimum: int, maximum: int) -> Callable[[str], int]:
+    def parse(text: str) -> int:
+        try:
+            return validate_vram_int(int(text), minimum, maximum)
+        except ValueError:
+            raise argparse.ArgumentTypeError(_("expected an integer from {minimum} to {maximum}").format(minimum=minimum, maximum=maximum))
+    return parse
 
 def setup_argparser() -> argparse.ArgumentParser:
     examples_header_text = _("Examples:")
@@ -60,6 +73,8 @@ def setup_argparser() -> argparse.ArgumentParser:
     example4_text = _("Set encoding parameters directly without using an encoding preset:")
     example4_command = _("%(prog)s --input input.mp4 --encoder libx265 --encoder-options '-crf 26 -preset fast -x265-params log_level=error'")
 
+    vram_oom_help_text = _("If you run out of GPU memory, lower --max-clip-length or --detection-batch-size, use --fp16 on a supported GPU, and try again. If you use NVIDIA VFX, try turning it off. These settings are not a VRAM limit.")
+
     parser = argparse.ArgumentParser(
         usage=_('%(prog)s [options]'),
         description=_("Restore pixelated adult videos (JAV)"),
@@ -73,6 +88,7 @@ def setup_argparser() -> argparse.ArgumentParser:
                     {example3_command}
                 * {example4_text}
                     {example4_command}
+            {vram_oom_help_text}
             ''')),
         formatter_class=utils.TranslatableHelpFormatter,
         add_help=False)
@@ -101,10 +117,11 @@ def setup_argparser() -> argparse.ArgumentParser:
     group_restoration.add_argument('--list-mosaic-restoration-models', action='store_true', help=_("List available restoration models found in model weights directory and exit (default location is './model_weights' if not overwritten by environment variable LADA_MODEL_WEIGHTS_DIR)"))
     group_restoration.add_argument('--mosaic-restoration-model', type=str, default='basicvsrpp-v1.2', help=_('Name of detection model or path to model weights file. Use "--list-mosaic-restoration-models" to see what\'s available. (default: %(default)s)'))
     group_restoration.add_argument('--mosaic-restoration-config-path', type=str, default=None, help=_("Path to restoration model configuration file. You'll not have to set this unless you're training your own custom models"))
-    group_restoration.add_argument('--max-clip-length', type=int, default=180, help=_('Maximum number of frames for restoration. Higher values improve temporal stability. Lower values reduce memory footprint. If set too low flickering could appear (default: %(default)s)'))
+    group_restoration.add_argument('--max-clip-length', metavar='FRAMES', type=_bounded_vram_int(MAX_CLIP_LENGTH_MIN, MAX_CLIP_LENGTH_MAX), default=MAX_CLIP_LENGTH_DEFAULT, help=_('Maximum number of frames per restoration clip (20 to 600). Longer clips can improve temporal stability but use more VRAM and can delay playback or seeking. (default: %(default)s)'))
 
     group_detection = parser.add_argument_group(_('Mosaic Detection'))
     group_detection.add_argument('--mosaic-detection-model', type=str, default='v4-fast', help=_('Name of detection model or path to model weights file. Use "--list-mosaic-detection-models" to see what\'s available. (default: %(default)s)'))
+    group_detection.add_argument('--detection-batch-size', metavar='FRAMES', type=_bounded_vram_int(DETECTION_BATCH_SIZE_MIN, DETECTION_BATCH_SIZE_MAX), default=DETECTION_BATCH_SIZE_DEFAULT, help=_('Number of frames processed together by the mosaic detector (1 to 8). Larger batches may improve throughput but use more VRAM. (default: %(default)s)'))
     group_detection.add_argument('--list-mosaic-detection-models', action='store_true', help=_("List available detection models found in model weights directory and exit (default location is './model_weights' if not overwritten by environment variable LADA_MODEL_WEIGHTS_DIR)"))
     group_detection.add_argument('--detect-face-mosaics', action=argparse.BooleanOptionalAction, default=False, help=_("Detect and ignore areas of pixelated faces. Can prevent restoration artifacts but may worsen detection of NSFW mosaics. Available for models v3 and newer. (default: %(default)s)"))
 
@@ -119,13 +136,15 @@ def setup_argparser() -> argparse.ArgumentParser:
     return parser
 
 def process_video_file(input_path: str, output_path: str, temp_dir_path: str, device: torch.device, mosaic_restoration_model, mosaic_detection_model,
-                       mosaic_restoration_model_name, preferred_pad_mode, max_clip_length, encoder: str, encoder_options: str, mp4_fast_start, vfx: VfxOptions | None = None):
+                       mosaic_restoration_model_name, preferred_pad_mode, max_clip_length, encoder: str, encoder_options: str, mp4_fast_start, vfx: VfxOptions | None = None,
+                       *, detection_batch_size: int = DETECTION_BATCH_SIZE_DEFAULT):
     video_metadata = get_video_meta_data(input_path)
     from lada.utils.cuda_video_writer import uses_cuda_input
 
     frame_restorer = FrameRestorer(device, input_path, max_clip_length, mosaic_restoration_model_name,
                  mosaic_detection_model, mosaic_restoration_model, preferred_pad_mode,
-                 output_device=device if (vfx and vfx.enabled) or uses_cuda_input(encoder_options) else None)
+                 output_device=device if (vfx and vfx.enabled) or uses_cuda_input(encoder_options) else None,
+                 detection_batch_size=detection_batch_size)
     success = True
     video_tmp_file_output_path = os.path.join(temp_dir_path, f"{os.path.basename(os.path.splitext(output_path)[0])}.tmp{os.path.splitext(output_path)[1]}")
     pathlib.Path(output_path).parent.mkdir(exist_ok=True, parents=True)
@@ -269,6 +288,7 @@ def main():
         try:
             process_video_file(input_path=input_path, output_path=output_path, temp_dir_path=args.temporary_directory, device=device, mosaic_restoration_model=mosaic_restoration_model, mosaic_detection_model=mosaic_detection_model,
                                mosaic_restoration_model_name=mosaic_restoration_model_name, preferred_pad_mode=preferred_pad_mode, max_clip_length=args.max_clip_length,
+                               detection_batch_size=args.detection_batch_size,
                                encoder=encoder, encoder_options=encoder_options, mp4_fast_start=args.mp4_fast_start,
                                vfx=VfxOptions(args.vfx_scale, args.vfx_denoise, args.vfx_frame_multiplier,
                                               args.vfx_quality, args.vfx_frame_quality))

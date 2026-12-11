@@ -25,6 +25,7 @@ class ConfigSidebar(Gtk.Box):
 
     combo_row_gpu = Gtk.Template.Child()
     spin_row_preview_buffer_duration = Gtk.Template.Child()
+    spin_row_detection_batch_size: Adw.SpinRow = Gtk.Template.Child()
     spin_row_clip_max_duration = Gtk.Template.Child()
     switch_row_mute_audio = Gtk.Template.Child()
     switch_row_mp4_fast_start = Gtk.Template.Child()
@@ -131,6 +132,7 @@ class ConfigSidebar(Gtk.Box):
         self.expander_row_encoding_presets.add_row(self._create_preset_action_row)
 
         self.spin_row_preview_buffer_duration.set_value(config.preview_buffer_duration)
+        self.spin_row_detection_batch_size.set_value(config.detection_batch_size)
         self.spin_row_clip_max_duration.set_value(config.max_clip_duration)
         self.switch_row_mute_audio.set_active(config.mute_audio)
 
@@ -272,6 +274,11 @@ class ConfigSidebar(Gtk.Box):
     @skip_if_uninitialized
     def spin_row_preview_buffer_duration_selected_callback(self, spin_row, value):
         self._config.preview_buffer_duration = spin_row.get_property("value")
+
+    @Gtk.Template.Callback()
+    @skip_if_uninitialized
+    def spin_row_detection_batch_size_selected_callback(self, spin_row, value):
+        self._config.detection_batch_size = int(spin_row.get_property("value"))
 
     @Gtk.Template.Callback()
     @skip_if_uninitialized

@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0
 
 import logging
+import threading
 from dataclasses import dataclass
 
 from lada import LOG_LEVEL, ModelFiles
+from lada.restorationpipeline.vram_controls import DETECTION_BATCH_SIZE_DEFAULT
 from lada.utils import VideoMetadata
 from lada.utils.vfx import VfxOptions
 
@@ -30,6 +32,7 @@ class FrameRestorerOptions:
     detect_face_mosaics: bool
     vfx: VfxOptions | None = None
     gpu_output: bool = False
+    detection_batch_size: int = DETECTION_BATCH_SIZE_DEFAULT
 
 class FrameRestorerOptionsBuilder:
     def __init__(self, initial: FrameRestorerOptions | None = None):
@@ -47,6 +50,7 @@ class FrameRestorerOptionsBuilder:
                 "detect_face_mosaics": initial.detect_face_mosaics,
                 "vfx": initial.vfx,
                 "gpu_output": initial.gpu_output,
+                "detection_batch_size": initial.detection_batch_size,
             }
 
     def mosaic_restoration_model_name(self, value: str) -> 'FrameRestorerOptionsBuilder':
@@ -85,6 +89,10 @@ class FrameRestorerOptionsBuilder:
         self._properties["detect_face_mosaics"] = value
         return self
 
+    def detection_batch_size(self, value: int) -> 'FrameRestorerOptionsBuilder':
+        self._properties["detection_batch_size"] = value
+        return self
+
     def build(self) -> FrameRestorerOptions:
         # Check that all properties have been set
         if any(value is None for key, value in self._properties.items() if key != 'vfx'):
@@ -95,63 +103,73 @@ class FrameRestorerProvider:
     def __init__(self):
         self.models_cache: None | dict = None
         self.options: FrameRestorerOptions | None = None
+        self._models_cache_lock = threading.Lock()
 
     def init(self, options):
-        if self.options is not None:
-            if self.options.device != options.device:
-                self._clear_cache()
         self.options = options
 
-    def get(self):
-        assert self.options is not None, "IllegalState: get called but options are not initialized. Call init before using get"
-        if self.options.passthrough:
-            return PassthroughFrameRestorer(self.options.video_metadata.video_file)
+    def get(self, *, options: FrameRestorerOptions | None = None):
+        if options is None:
+            assert self.options is not None, "IllegalState: get called but options are not initialized. Call init before using get"
+            options = self.options
+        if options.passthrough:
+            return PassthroughFrameRestorer(options.video_metadata.video_file)
 
-        is_empty_cache = self.models_cache is None
-        cache_miss = False
-        if is_empty_cache:
-            cache_miss = True
-        else:
-            if self.models_cache["mosaic_restoration_model_name"] != self.options.mosaic_restoration_model_name:
+        with self._models_cache_lock:
+            is_empty_cache = self.models_cache is None
+            cache_miss = False
+            if is_empty_cache:
                 cache_miss = True
-                logger.info(f"model {self.options.mosaic_restoration_model_name} not found in cache. Reloading models...")
-            if self.models_cache["mosaic_detection_model_name"] != self.options.mosaic_detection_model_name:
-                cache_miss = True
-                logger.info(f"model {self.options.mosaic_detection_model_name} not found in cache. Reloading models...")
-            if self.models_cache.get("fp16_enabled") != self.options.fp16_enabled:
-                cache_miss = True
-                logger.info(f"FP16 setting changed from {self.models_cache.get('fp16_enabled')} to {self.options.fp16_enabled}. Reloading models...")
-            if self.models_cache.get("detect_face_mosaics") != self.options.detect_face_mosaics:
-                cache_miss = True
-                logger.info(f"Detect Face Mosaics setting changed from {self.models_cache.get('detect_face_mosaics')} to {self.options.detect_face_mosaics}. Reloading models...")
+            else:
+                if self.models_cache.get("device") != options.device:
+                    cache_miss = True
+                    logger.info(f"Device changed from {self.models_cache.get('device')} to {options.device}. Reloading models...")
+                if self.models_cache["mosaic_restoration_model_name"] != options.mosaic_restoration_model_name:
+                    cache_miss = True
+                    logger.info(f"model {options.mosaic_restoration_model_name} not found in cache. Reloading models...")
+                if self.models_cache["mosaic_detection_model_name"] != options.mosaic_detection_model_name:
+                    cache_miss = True
+                    logger.info(f"model {options.mosaic_detection_model_name} not found in cache. Reloading models...")
+                if self.models_cache.get("fp16_enabled") != options.fp16_enabled:
+                    cache_miss = True
+                    logger.info(f"FP16 setting changed from {self.models_cache.get('fp16_enabled')} to {options.fp16_enabled}. Reloading models...")
+                if self.models_cache.get("detect_face_mosaics") != options.detect_face_mosaics:
+                    cache_miss = True
+                    logger.info(f"Detect Face Mosaics setting changed from {self.models_cache.get('detect_face_mosaics')} to {options.detect_face_mosaics}. Reloading models...")
 
-        if cache_miss:
-            self._clear_cache()
+            if cache_miss:
+                self._clear_cache()
 
-            mosaic_restoration_model_path = ModelFiles.get_restoration_model_by_name(self.options.mosaic_restoration_model_name).path
-            mosaic_detection_path = ModelFiles.get_detection_model_by_name(self.options.mosaic_detection_model_name).path
-            mosaic_detection_model, mosaic_restoration_model, mosaic_restoration_model_preferred_pad_mode = load_models(
-                torch.device(self.options.device), self.options.mosaic_restoration_model_name, mosaic_restoration_model_path, None,
-                mosaic_detection_path, fp16=self.options.fp16_enabled, detect_face_mosaics=self.options.detect_face_mosaics,
-            )
+                mosaic_restoration_model_path = ModelFiles.get_restoration_model_by_name(options.mosaic_restoration_model_name).path
+                mosaic_detection_path = ModelFiles.get_detection_model_by_name(options.mosaic_detection_model_name).path
+                mosaic_detection_model, mosaic_restoration_model, mosaic_restoration_model_preferred_pad_mode = load_models(
+                    torch.device(options.device), options.mosaic_restoration_model_name, mosaic_restoration_model_path, None,
+                    mosaic_detection_path, fp16=options.fp16_enabled, detect_face_mosaics=options.detect_face_mosaics,
+                )
 
-            self.models_cache = dict(mosaic_restoration_model_name=self.options.mosaic_restoration_model_name,
-                                     mosaic_detection_model_name=self.options.mosaic_detection_model_name,
-                                     fp16_enabled=self.options.fp16_enabled,
-                                     mosaic_detection_model=mosaic_detection_model,
-                                     mosaic_restoration_model=mosaic_restoration_model,
-                                     mosaic_restoration_model_preferred_pad_mode=mosaic_restoration_model_preferred_pad_mode,
-                                     detect_face_mosaics=self.options.detect_face_mosaics)
+                self.models_cache = dict(device=options.device,
+                                         mosaic_restoration_model_name=options.mosaic_restoration_model_name,
+                                         mosaic_detection_model_name=options.mosaic_detection_model_name,
+                                         fp16_enabled=options.fp16_enabled,
+                                         mosaic_detection_model=mosaic_detection_model,
+                                         mosaic_restoration_model=mosaic_restoration_model,
+                                         mosaic_restoration_model_preferred_pad_mode=mosaic_restoration_model_preferred_pad_mode,
+                                         detect_face_mosaics=options.detect_face_mosaics)
 
-        return FrameRestorer(self.options.device,
-                             self.options.video_metadata.video_file,
-                             self.options.max_clip_length,
-                             self.options.mosaic_restoration_model_name,
-                             self.models_cache["mosaic_detection_model"],
-                             self.models_cache["mosaic_restoration_model"],
-                             self.models_cache["mosaic_restoration_model_preferred_pad_mode"],
-                             self.options.mosaic_detection,
-                             output_device=self.options.device if self.options.gpu_output or (self.options.vfx and self.options.vfx.enabled) else None)
+            mosaic_detection_model = self.models_cache["mosaic_detection_model"]
+            mosaic_restoration_model = self.models_cache["mosaic_restoration_model"]
+            mosaic_restoration_model_preferred_pad_mode = self.models_cache["mosaic_restoration_model_preferred_pad_mode"]
+
+        return FrameRestorer(options.device,
+                             options.video_metadata.video_file,
+                             options.max_clip_length,
+                             options.mosaic_restoration_model_name,
+                             mosaic_detection_model,
+                             mosaic_restoration_model,
+                             mosaic_restoration_model_preferred_pad_mode,
+                             options.mosaic_detection,
+                             output_device=options.device if options.gpu_output or (options.vfx and options.vfx.enabled) else None,
+                             detection_batch_size=options.detection_batch_size)
 
     def _clear_cache(self):
         if self.models_cache is None:
